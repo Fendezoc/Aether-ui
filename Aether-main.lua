@@ -1409,9 +1409,7 @@ local aa = {
             o.MinButton = q(
                 i.Min, UDim2.new(1, -80, 0, 4), o.Frame,
                 function()
-                    if n.Window and n.Window.Minimize then
-                        n.Window:Minimize()
-                    end
+                    p.Window:Minimize()
                 end
             )
             return o
@@ -1685,7 +1683,13 @@ local aa = {
                             v:Minimize()
                         end
                     elseif M.KeyCode == u.MinimizeKey and not h:GetFocusedTextBox() then
-                    v.MinimizeScale = s('UIScale', {Scale = 1, Parent = v.Root})
+                        v:Minimize()
+                    end
+                end
+            )
+            -- Minimize/Restore: use UIScale so Flipper's Size/Position motors
+            -- cannot overwrite the animation.
+            v.MinimizeScale = s('UIScale', {Scale = 1, Parent = v.Root})
             v._MinimizeBusy = false
 
             function v.Minimize(M)
@@ -1702,6 +1706,7 @@ local aa = {
                 v.Minimized = goingToMinimize
 
                 if goingToMinimize then
+                    -- Keep the current window size and position untouched.
                     local tween = TweenService:Create(
                         scale,
                         TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
@@ -1742,10 +1747,6 @@ local aa = {
                 end
 
                 return v
-            end
-                Duration = 6
-                    }
-                end
             end
 
             function v.SetMinimizeTarget(M, N)
