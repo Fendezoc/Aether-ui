@@ -7,7 +7,7 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 --// Load Fluent Crimson
-local Fluent = loadstring(game:HttpGet("YOUR_FLUENT_CRIMSON_RAW_URL"))()
+local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/Fendezoc/Aether-ui/refs/heads/main/Aether-main.lua"))()
 
 --// Small helpers
 local function safeNotify(title, content, duration)
