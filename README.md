@@ -41,7 +41,7 @@ AETHER is a customizable Roblox UI library featuring a modern Crimson Glass desi
 
 ```lua
 local Fluent = loadstring(game:HttpGet(
-    "YOUR_AETHER_RAW_URL"
+    "https://raw.githubusercontent.com/Fendezoc/Aether-ui/refs/heads/main/Aether-main.lua"
 ))()
 
 local Window = Fluent:CreateWindow({
