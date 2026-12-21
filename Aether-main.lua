@@ -141,7 +141,7 @@ local aa = {
                 return
             end
             x.MinimizeKey = D.MinimizeKey
-
+            -- Liquid Glass is enabled by default; pass Acrylic = false to disable it.
             x.UseAcrylic = D.Acrylic ~= false
             if x.UseAcrylic then
                 r.init()
@@ -1084,7 +1084,7 @@ local aa = {
                 end
             )
             x.Motor, x.SetTransparency = j.SpringMotor(1, x.Frame, 'BackgroundTransparency')
-
+            -- Crimson Dock: soft scale-up on hover, spring back on leave.
             local DockScale = k('UIScale', {Scale = 1, Parent = x.Frame})
             local DockTween = game:GetService 'TweenService'
             j.AddSignal(x.Frame.MouseEnter, function()
@@ -1487,7 +1487,7 @@ local aa = {
                     Position = UDim2.fromOffset(t.TabWidth + 26, 90), BackgroundTransparency = 1
                 }
             )
-
+            -- Translucent glass surface adapted from the supplied UI frame.
             v.GlassSurface = s(
                 'Frame',
                 {
@@ -1687,88 +1687,118 @@ local aa = {
                     end
                 end
             )
+            -- Robust minimize/restore animation. Uses center-based positioning so the
+            -- window returns to its exact original position after the animation.
             function v.Minimize(M)
                 local TweenService = game:GetService 'TweenService'
                 local root = v.Root
-                if not root or not root.Parent then return end
-
+                if not root or not root.Parent or v._MinimizeBusy then
+                    return v
+                end
 
                 local target = (type(M) == 'table' and M.Target) or v.MinimizeTarget or t.MinimizeTarget or t.ToggleButton
-                if target and (not target:IsA('GuiObject') or target:IsDescendantOf(root)) then
+                if typeof(target) ~= 'Instance' or not target:IsA('GuiObject') or not target.Parent or target:IsDescendantOf(root) then
                     target = nil
                 end
 
-                v.Minimized = not v.Minimized
-                if v.Minimized then
-                    v.RestoreSize = v.RestoreSize or v.Size
-                    v.RestorePosition = v.RestorePosition or root.Position
-                    v.RestoreAnchorPoint = v.RestoreAnchorPoint or root.AnchorPoint
+                local parent = root.Parent
+                local parentAbsolute = parent:IsA('GuiObject') and parent.AbsolutePosition or Vector2.zero
+                if parent:IsA('ScreenGui') and not parent.IgnoreGuiInset then
+                    local inset = game:GetService('GuiService'):GetGuiInset()
+                    parentAbsolute = inset
+                end
+                local function toLocalCenter(guiObject)
+                    return guiObject.AbsolutePosition - parentAbsolute + guiObject.AbsoluteSize / 2
+                end
 
-                    local destination = root.Position
-                    local collapsedSize = UDim2.fromOffset(0, 0)
-                    if target and target.Parent then
-                        local parent = root.Parent
-                        local center = target.AbsolutePosition + target.AbsoluteSize / 2
-                        local parentPosition = parent:IsA('GuiObject') and parent.AbsolutePosition or Vector2.zero
-                        destination = UDim2.fromOffset(center.X - parentPosition.X, center.Y - parentPosition.Y)
-                    else
+                v._MinimizeBusy = true
+                local minimizing = not v.Minimized
+                v.Minimized = minimizing
 
-                        local center = root.AbsolutePosition + root.AbsoluteSize / 2
-                        local parent = root.Parent
-                        local parentPosition = parent:IsA('GuiObject') and parent.AbsolutePosition or Vector2.zero
-                        destination = UDim2.fromOffset(center.X - parentPosition.X, center.Y - parentPosition.Y)
-                    end
+                if minimizing then
+                    -- Snapshot the exact original geometry only once per minimize cycle.
+                    v.RestoreSize = root.Size
+                    v.RestorePosition = root.Position
+                    v.RestoreAnchorPoint = root.AnchorPoint
+                    v.RestoreCenter = toLocalCenter(root)
+
+                    local destination = target and toLocalCenter(target) or v.RestoreCenter
+                    v.MinimizedCenter = destination
 
                     root.AnchorPoint = Vector2.new(0.5, 0.5)
-                    local collapse = TweenService:Create(root, TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-                        Position = destination,
-                        Size = collapsedSize,
-                        BackgroundTransparency = 1
-                    })
-                    collapse:Play()
-                    collapse.Completed:Wait()
-                    if v.Minimized and root.Parent then
-                        root.Visible = false
-                    end
+                    root.Position = UDim2.fromOffset(v.RestoreCenter.X, v.RestoreCenter.Y)
+
+                    local tween = TweenService:Create(
+                        root,
+                        TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+                        {Position = UDim2.fromOffset(destination.X, destination.Y), Size = UDim2.fromOffset(0, 0)}
+                    )
+                    tween:Play()
+                    tween.Completed:Connect(function()
+                        if root.Parent and v.Minimized then
+                            root.Visible = false
+                        end
+                        v._MinimizeBusy = false
+                    end)
                 else
+                    -- Restore from the last collapsed center to the saved window bounds.
+                    local fromCenter = v.MinimizedCenter or v.RestoreCenter or toLocalCenter(root)
+                    local restoreSize = v.RestoreSize or v.Size
+                    local restoreCenter = v.RestoreCenter or toLocalCenter(root)
+                    if not restoreSize then
+                        v._MinimizeBusy = false
+                        v.Minimized = false
+                        return v
+                    end
+
                     root.Visible = true
                     root.AnchorPoint = Vector2.new(0.5, 0.5)
-                    root.Position = v.RestorePosition or v.Position
+                    root.Position = UDim2.fromOffset(fromCenter.X, fromCenter.Y)
                     root.Size = UDim2.fromOffset(0, 0)
-                    root.BackgroundTransparency = 1
-                    local expand = TweenService:Create(root, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Position = v.RestorePosition or v.Position,
-                        Size = v.RestoreSize or v.Size,
-                        BackgroundTransparency = 1
-                    })
-                    expand:Play()
-                    expand.Completed:Wait()
-                    root.AnchorPoint = v.RestoreAnchorPoint or Vector2.zero
-                    root.Position = v.RestorePosition or v.Position
-                    root.Size = v.RestoreSize or v.Size
+
+                    local tween = TweenService:Create(
+                        root,
+                        TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+                        {Position = UDim2.fromOffset(restoreCenter.X, restoreCenter.Y), Size = restoreSize}
+                    )
+                    tween:Play()
+                    tween.Completed:Connect(function()
+                        if root.Parent and not v.Minimized then
+                            root.AnchorPoint = v.RestoreAnchorPoint or Vector2.zero
+                            root.Position = v.RestorePosition or v.Position
+                            root.Size = restoreSize
+                        end
+                        v._MinimizeBusy = false
+                    end)
                 end
+
                 if not C then
                     C = true
                     local N = u.MinimizeKeybind and u.MinimizeKeybind.Value or u.MinimizeKey.Name
                     u:Notify{
-                        Title = 'Interface', Content = 'Press ' .. N .. ' to toggle the inteface.',
+                        Title = 'Interface', Content = 'Press ' .. N .. ' to toggle the interface.',
                         Duration = 6
                     }
                 end
-            end
-
-            function v.SetMinimizeTarget(M, N)
-                v.MinimizeTarget = M
                 return v
             end
-            function v.Restore()
-                if v.Minimized then
+            -- Public minimize/restore API.
+            function v.SetMinimizeTarget(M, N)
+                if N == nil or (typeof(N) == 'Instance' and N:IsA('GuiObject')) then
+                    v.MinimizeTarget = N
+                end
+                return v
+            end
+            function v.Restore(M)
+                if v.Minimized and not v._MinimizeBusy then
                     v:Minimize()
                 end
                 return v
             end
-            function v.Toggle()
-                v:Minimize()
+            function v.Toggle(M)
+                if not v._MinimizeBusy then
+                    v:Minimize()
+                end
                 return v
             end
             function v.Destroy(M)
